@@ -63,7 +63,7 @@ file(WRITE "${CROW_PATCH_SCRIPT}" "
 FetchContent_Declare(
   crow
   GIT_REPOSITORY https://github.com/CrowCpp/Crow.git
-  GIT_TAG cfe92bb464cdc7ca08b403d8782ee8de99df3722 # v1.3.4
+  GIT_TAG fcf0c360b15fc245d884c71340b08ac20403ba36 # v1.3.5
   PATCH_COMMAND ${CMAKE_COMMAND} -P "${CROW_PATCH_SCRIPT}"
 )
 FetchContent_MakeAvailable(crow)

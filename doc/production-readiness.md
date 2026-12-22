@@ -119,10 +119,11 @@ are proposed by Dependabot. System libraries are installed from the runner's
 updated distribution repositories and their package versions are recorded;
 the commit audit is not a vulnerability scan of every installed OS package.
 
-Crow's WSS issue `GHSA-mxx5-m65w-5qv2` has an explicit exception limited to 1.3.4
-and expiring on 2026-11-27. The audit rejects it if WebSocket code appears in the
-application. Review the upstream fix before expiry; do not extend the exception
-without reassessing reachability. Unknown advisory range syntax fails closed.
+Crow is pinned to v1.3.5, which fixes the WSS issue `GHSA-mxx5-m65w-5qv2`; no
+advisory exceptions are active. New entries in `security/advisory-exceptions.json`
+need a version, an expiry date and a reachability condition. Do not extend an
+exception without reassessing reachability. Unknown advisory range syntax fails
+closed.
 
 References:
 

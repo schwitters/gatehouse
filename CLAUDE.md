@@ -181,7 +181,7 @@ RegisterGuacamoleRoutes(app, ctx);
 
 ### Crow HTTP framework
 
-Crow is fetched at configure time via CMake `FetchContent` (v1.3.0, from GitHub). A patch is applied to remove a Boost alias conflict. Uses `CROW_USE_BOOST` / Boost.Asio.
+Crow is fetched at configure time via CMake `FetchContent` (v1.3.5, pinned by commit, from GitHub). A patch is applied to remove a Boost alias conflict. Uses `CROW_USE_BOOST` / Boost.Asio.
 
 ## Tests
 
