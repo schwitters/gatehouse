@@ -19,6 +19,10 @@
 
 namespace gatehouse::app {
 
+namespace {
+constexpr std::int64_t kOtpTtlSeconds = 600;
+}  // namespace
+
 void RegisterInviteRoutes(crow::SimpleApp& app, ServerContext& ctx) {
   const std::string& base_uri = ctx.cfg.base_uri;
 
@@ -119,12 +123,15 @@ void RegisterInviteRoutes(crow::SimpleApp& app, ServerContext& ctx) {
     auto verified_res = ctx.invite_otps.IsVerified(is->sid);
     const bool verified = verified_res.ok() && verified_res.value();
 
-    const std::string sent = req.url_params.get("sent") ? req.url_params.get("sent") : "";
+    // Ask for the code as long as one is valid, also after an error.
+    auto issued = ctx.invite_otps.GetLastIssuedAt(is->sid);
+    const bool sent = issued.ok() && issued.value().has_value() &&
+                      core::UnixNow() < *issued.value() + kOtpTtlSeconds;
     const std::string err  = req.url_params.get("err")  ? req.url_params.get("err")  : "";
 
     const std::string html = RenderInvitation({
         ctx.cfg.instance_title, B, is->sid, row.tenant_id, row.invited_uid,
-        row.invited_email, display, err, verified, !sent.empty()});
+        row.invited_email, display, err, verified, sent});
     return HtmlPage(200, html);
   });
 
@@ -284,7 +291,7 @@ void RegisterInviteRoutes(crow::SimpleApp& app, ServerContext& ctx) {
     o.sid          = is->sid;
     o.otp_hash     = std::move(h.value());
     o.issued_at    = now;
-    o.expires_at   = now + 600;  // 10 min
+    o.expires_at   = now + kOtpTtlSeconds;
     o.attempts     = 0;
     o.max_attempts = 5;
 

@@ -59,7 +59,19 @@ with tempfile.TemporaryDirectory(prefix="gatehouse-http-") as directory:
             assert status == 302 and "; Secure" in headers["Set-Cookie"]
             cookie = headers["Set-Cookie"].split(";", 1)[0]
             accepted_sid = cookie.split("=", 1)[1]
+            assert "name='code'" not in request("GET", "/invite/complete", cookie=cookie)[2]
+            # An error must not hide the input for a code that is still valid.
+            for issued, visible in ((now, True), (now - 601, False)):
+                with sqlite3.connect(database) as db:
+                    db.execute("DELETE FROM invite_otp")
+                    db.execute("""INSERT INTO invite_otp
+                        (otp_id, sid, otp_hash, issued_at, expires_at)
+                        VALUES (?, ?, ?, ?, ?)""",
+                        ("pending", accepted_sid, b"hash", issued, issued + 600))
+                body = request("GET", "/invite/complete?err=wrong+code", cookie=cookie)[2]
+                assert "wrong code" in body and ("name='code'" in body) == visible
             with sqlite3.connect(database) as db:
+                db.execute("DELETE FROM invite_otp")
                 db.execute("""INSERT INTO invite_otp
                     (otp_id, sid, otp_hash, issued_at, expires_at, consumed_at)
                     VALUES (?, ?, ?, ?, ?, ?)""",
