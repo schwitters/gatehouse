@@ -65,6 +65,8 @@ void PrintUsage(const char* argv0) {
       << "Environment variables:\n"
       << "  GATEHOUSE_MASTER_KEY_HEX   (required) 64 hex chars = 32-byte AES-256-GCM key\n"
       << "                             Generate: openssl rand -hex 32\n"
+      << "  GATEHOUSE_LDAP_BIND_PW     Same as --ldap-bind-pw\n"
+      << "  GATEHOUSE_GUACAMOLE_SECRET Same as --guacamole-secret\n"
       << "  GATEHOUSE_KADM5_ADMIN_PRINC  Kerberos admin principal for invite completion\n"
       << "  GATEHOUSE_KADM5_ADMIN_PASS   Kerberos admin password\n"
       << "  GATEHOUSE_SMTP_USER        SMTP username (--email-backend curl)\n"
@@ -118,6 +120,11 @@ int main(int argc, char** argv) {
 
   gatehouse::app::HttpServerConfig cfg;
   std::string db_path{"gatehouse.db"};
+
+  // Secrets from the environment do not show up in the process list. The
+  // corresponding flags override them.
+  if (const char* v = std::getenv("GATEHOUSE_LDAP_BIND_PW")) cfg.ldap_bind_pw = v;
+  if (const char* v = std::getenv("GATEHOUSE_GUACAMOLE_SECRET")) cfg.guacamole_secret = v;
 
   for (int i = 1; i < argc; ++i) {
     const std::string arg = argv[i];

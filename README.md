@@ -122,6 +122,8 @@ A Kerberos realm must be configured for authentication. Missing realm configurat
 | Variable | Required | Description |
 |---|---|---|
 | `GATEHOUSE_MASTER_KEY_HEX` | **Yes** | 64 hex characters (32-byte AES-256-GCM key) for encrypting Kerberos tickets |
+| `GATEHOUSE_LDAP_BIND_PW` | No | Same as `--ldap-bind-pw`, but not visible in the process list; the flag wins |
+| `GATEHOUSE_GUACAMOLE_SECRET` | No | Same as `--guacamole-secret`, but not visible in the process list; the flag wins |
 | `GATEHOUSE_KADM5_ADMIN_PRINC` | No | Kerberos admin principal for creating principals during invite completion |
 | `GATEHOUSE_KADM5_ADMIN_PASS` | No | Password for the Kerberos admin principal |
 | `GATEHOUSE_SMTP_USER` | No | SMTP username (required with `--email-backend curl`) |
