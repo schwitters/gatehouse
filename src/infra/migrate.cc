@@ -34,7 +34,7 @@ core::Result<void> Migrate(SqliteDb& db, const MigrateConfig& cfg) {
   auto v = db.GetPragmaUserVersion();
   if (!v.ok()) return core::Result<void>::Err(v.status());
 
-  if (v.value() > 7) {
+  if (v.value() > 8) {
     return core::Result<void>::Err(core::Status::Error(
         core::StatusCode::kFailedPrecondition, "Database schema is newer than this executable"));
   }
@@ -105,6 +105,13 @@ core::Result<void> Migrate(SqliteDb& db, const MigrateConfig& cfg) {
   }
   if (v.value() == 6) {
     const auto sql = ReadFileToString(cfg.schema_v7_path);
+    if (!sql.ok()) return core::Result<void>::Err(sql.status());
+    if (auto rc = ExecTx(db, sql.value()); !rc.ok()) return rc;
+    v = db.GetPragmaUserVersion();
+    if (!v.ok()) return core::Result<void>::Err(v.status());
+  }
+  if (v.value() == 7) {
+    const auto sql = ReadFileToString(cfg.schema_v8_path);
     if (!sql.ok()) return core::Result<void>::Err(sql.status());
     return ExecTx(db, sql.value());
   }

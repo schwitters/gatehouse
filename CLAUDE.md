@@ -11,7 +11,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ### System dependencies (Debian/Ubuntu)
 
 ```bash
-sudo apt-get install -y libsqlite3-dev libkrb5-dev libldap2-dev libssl-dev libcurl4-openssl-dev libboost-all-dev pkg-config
+sudo apt-get install -y libsqlite3-dev libkrb5-dev libldap2-dev libqrencode-dev libssl-dev libcurl4-openssl-dev libboost-all-dev pkg-config
 ```
 
 ### Regular build
@@ -54,6 +54,7 @@ Key CLI flags:
 - `--ldap-starttls` — upgrade LDAP connection with StartTLS
 - `--ldap-admin-group DN` — LDAP group DN whose members get admin access
 - `--admin-uids CSV` — comma-separated UIDs that can access admin invitation APIs
+- `--admin-second-factor` — administrators need a TOTP code (`src/app/second_factor.cc`, see README). Admin routes must check `AdminAllowed(ctx, *s)`, never only `IsAdminUid`; `RequireAuth` rejects sessions whose code is still missing, `LoadSession` does not
 - `--public-base-url URL` — base URL used in invite email links
 - `--invite-ttl SECONDS` — invite link lifetime (default: 604800)
 - `--email-backend console|curl` — email delivery (`console` just prints to stdout)
@@ -105,6 +106,7 @@ if (!result.ok()) return core::Result<T>::Err(result.status());
 | `src/app/routes_auth.cc` | `/login`, `/auth/logout`, `/auth/login`, `/api/auth/login` |
 | `src/app/routes_portal.cc` | `/`, `/portal`, `/portal/changepw`, `/api/me`, `/api/me/hosts` |
 | `src/app/routes_invite.cc` | `/invite/accept`, `/invite/complete`, `/invite/otp/send`, `/invite/otp/verify` |
+| `src/app/second_factor.cc` | `/mfa`, `/mfa/setup`, `/api/mfa/status`, `/api/mfa/require` (for nginx `auth_request`) |
 | `src/app/routes_admin.cc` | `/admin/invites`, `/admin/tenants`, all `/api/admin/*` endpoints |
 | `src/app/routes_guacamole.cc` | `/api/me/guacamole-session` (create session), `/api/cred-fetch/ticket` (PAM credential fetch) |
 | `src/app/auth.cc` | `AuthService::Verify()` — demo or Kerberos login |

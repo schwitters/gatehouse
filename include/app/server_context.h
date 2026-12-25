@@ -11,6 +11,7 @@
 #include "app/auth.h"
 #include "app/email_sender.h"
 #include "app/http_server.h"
+#include "app/second_factor.h"
 #include "core/result.h"
 #include "crow.h"
 #include "infra/invite_otp_repo.h"
@@ -18,6 +19,7 @@
 #include "infra/invite_session_repo.h"
 #include "infra/ldap_directory.h"
 #include "infra/ldif_directory.h"
+#include "infra/second_factor_repo.h"
 #include "infra/session_repo.h"
 #include "infra/sqlite_db.h"
 #include "infra/cred_fetch_token_repo.h"
@@ -85,13 +87,20 @@ struct ServerContext {
   const std::vector<std::uint8_t>& master_key;
   LoginRateLimiter& rate_limiter;
   GuacLaunchStore&  guac_launch;
+  infra::SecondFactorRepo& second_factor;
+  AdminCache& admin_cache;
 };
 
 // ---- Auth / session helpers ----
 
 // Returns the authenticated SessionRow if the request carries a valid session
-// cookie, or nullopt if unauthenticated / expired / IP mismatch.
+// cookie, or nullopt if unauthenticated / expired / IP mismatch, or if the
+// second factor is still missing.
 std::optional<infra::SessionRow> RequireAuth(ServerContext& ctx,
+                                             const crow::request& req);
+
+// Like RequireAuth, but also returns a session that still lacks the second factor.
+std::optional<infra::SessionRow> LoadSession(ServerContext& ctx,
                                              const crow::request& req);
 
 // Returns the InviteSessionRow for an active invite-flow session, or nullopt.

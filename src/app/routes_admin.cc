@@ -33,7 +33,7 @@ void RegisterAdminRoutes(crow::SimpleApp& app, ServerContext& ctx) {
     const std::string& B = ctx.cfg.base_uri;
     auto s = RequireAuth(ctx, req);
     if (!s.has_value()) return RedirectTo(B + "/login");
-    if (!IsAdminUid(ctx, s->uid)) return HtmlPage(403, "<h1>Forbidden</h1>");
+    if (!AdminAllowed(ctx, *s)) return HtmlPage(403, "<h1>Forbidden</h1>");
     // ApplyTitle also substitutes %B% with base_uri
     std::string page = ApplyTitle(kAdminInvitesPage, ctx.cfg.instance_title);
     std::size_t pos = 0;
@@ -51,7 +51,7 @@ void RegisterAdminRoutes(crow::SimpleApp& app, ServerContext& ctx) {
     const std::string& B = ctx.cfg.base_uri;
     auto s = RequireAuth(ctx, req);
     if (!s.has_value()) return RedirectTo(B + "/login");
-    if (!IsAdminUid(ctx, s->uid)) return HtmlPage(403, "<h1>Forbidden</h1>");
+    if (!AdminAllowed(ctx, *s)) return HtmlPage(403, "<h1>Forbidden</h1>");
 
     const std::string csrf = s->csrf_secret_hex;
     std::string html = "<!doctype html><html><head><meta charset='utf-8'>"
@@ -96,7 +96,7 @@ void RegisterAdminRoutes(crow::SimpleApp& app, ServerContext& ctx) {
     if (!connection.ok()) return HtmlPage(503, "<h1>Database unavailable</h1>");
     auto s = RequireAuth(ctx, req);
     if (!s.has_value()) { crow::json::wvalue v; v["ok"]=false; v["error"]="unauthenticated"; return Json(401, v); }
-    if (!IsAdminUid(ctx, s->uid)) { crow::json::wvalue v; v["ok"]=false; v["error"]="forbidden"; return Json(403, v); }
+    if (!AdminAllowed(ctx, *s)) { crow::json::wvalue v; v["ok"]=false; v["error"]="forbidden"; return Json(403, v); }
 
     const std::string tenant = req.url_params.get("tenant_id") ? req.url_params.get("tenant_id") : "";
     if (tenant.empty()) { crow::json::wvalue v; v["ok"]=false; v["error"]="tenant_id required"; return Json(400, v); }
@@ -139,7 +139,7 @@ void RegisterAdminRoutes(crow::SimpleApp& app, ServerContext& ctx) {
     if (!connection.ok()) return HtmlPage(503, "<h1>Database unavailable</h1>");
     auto s = RequireAuth(ctx, req);
     if (!s.has_value()) { crow::json::wvalue v; v["ok"]=false; v["error"]="unauthenticated"; return Json(401, v); }
-    if (!IsAdminUid(ctx, s->uid)) { crow::json::wvalue v; v["ok"]=false; v["error"]="forbidden"; return Json(403, v); }
+    if (!AdminAllowed(ctx, *s)) { crow::json::wvalue v; v["ok"]=false; v["error"]="forbidden"; return Json(403, v); }
 
     const std::string tenant = req.url_params.get("tenant_id") ? req.url_params.get("tenant_id") : "";
     const std::string uid    = req.url_params.get("invited_uid") ? req.url_params.get("invited_uid") : "";
@@ -176,7 +176,7 @@ void RegisterAdminRoutes(crow::SimpleApp& app, ServerContext& ctx) {
     auto s = RequireAuth(ctx, req);
     if (!s.has_value()) { crow::json::wvalue v; v["ok"]=false; v["error"]="unauthenticated"; return Json(401, v); }
     if (!CsrfOkHeader(req, *s)) { crow::json::wvalue v; v["ok"]=false; v["error"]="invalid csrf token"; return Json(403, v); }
-    if (!IsAdminUid(ctx, s->uid)) { crow::json::wvalue v; v["ok"]=false; v["error"]="forbidden"; return Json(403, v); }
+    if (!AdminAllowed(ctx, *s)) { crow::json::wvalue v; v["ok"]=false; v["error"]="forbidden"; return Json(403, v); }
 
     auto body = crow::json::load(req.body);
     if (!body || !body.has("invite_id")) { crow::json::wvalue v; v["ok"]=false; v["error"]="invalid json (need invite_id)"; return Json(400, v); }
@@ -219,7 +219,7 @@ void RegisterAdminRoutes(crow::SimpleApp& app, ServerContext& ctx) {
       auto s = RequireAuth(ctx, req);
       if (!s.has_value()) { crow::json::wvalue v; v["ok"]=false; v["error"]="unauthenticated"; return Json(401, v); }
       if (!CsrfOkHeader(req, *s)) { crow::json::wvalue v; v["ok"]=false; v["error"]="invalid csrf token"; return Json(403, v); }
-      if (!IsAdminUid(ctx, s->uid)) { crow::json::wvalue v; v["ok"]=false; v["error"]="forbidden"; return Json(403, v); }
+      if (!AdminAllowed(ctx, *s)) { crow::json::wvalue v; v["ok"]=false; v["error"]="forbidden"; return Json(403, v); }
 
       auto body = crow::json::load(req.body);
       if (!body || !body.has("tenant_ou") || !body.has("uid")) {
@@ -334,7 +334,7 @@ void RegisterAdminRoutes(crow::SimpleApp& app, ServerContext& ctx) {
     if (!connection.ok()) return HtmlPage(503, "<h1>Database unavailable</h1>");
     auto s = RequireAuth(ctx, req);
     if (!s.has_value()) { crow::json::wvalue v; v["ok"]=false; v["error"]="unauthenticated"; return Json(401, v); }
-    if (!IsAdminUid(ctx, s->uid)) { crow::json::wvalue v; v["ok"]=false; v["error"]="forbidden"; return Json(403, v); }
+    if (!AdminAllowed(ctx, *s)) { crow::json::wvalue v; v["ok"]=false; v["error"]="forbidden"; return Json(403, v); }
     if (!ctx.ldap_dir.has_value()) { crow::json::wvalue v; v["ok"]=false; v["has_krb_attrs"]=false; return Json(200, v); }
 
     const std::string tenant_id = req.url_params.get("tenant_id") ? req.url_params.get("tenant_id") : "";
@@ -361,7 +361,7 @@ void RegisterAdminRoutes(crow::SimpleApp& app, ServerContext& ctx) {
     auto s = RequireAuth(ctx, req);
     if (!s.has_value()) { crow::json::wvalue v; v["ok"]=false; v["error"]="unauthenticated"; return Json(401, v); }
     if (!CsrfOkHeader(req, *s)) { crow::json::wvalue v; v["ok"]=false; v["error"]="invalid csrf token"; return Json(403, v); }
-    if (!IsAdminUid(ctx, s->uid)) { crow::json::wvalue v; v["ok"]=false; v["error"]="forbidden"; return Json(403, v); }
+    if (!AdminAllowed(ctx, *s)) { crow::json::wvalue v; v["ok"]=false; v["error"]="forbidden"; return Json(403, v); }
     if (!ctx.ldap_dir.has_value()) { crow::json::wvalue v; v["ok"]=false; v["error"]="LDAP not configured"; return Json(500, v); }
 
     auto body = crow::json::load(req.body);
@@ -393,7 +393,7 @@ void RegisterAdminRoutes(crow::SimpleApp& app, ServerContext& ctx) {
     auto s = RequireAuth(ctx, req);
     if (!s.has_value()) { crow::json::wvalue v; v["ok"]=false; v["error"]="unauthenticated"; return Json(401, v); }
     if (!CsrfOkHeader(req, *s)) { crow::json::wvalue v; v["ok"]=false; v["error"]="invalid csrf token"; return Json(403, v); }
-    if (!IsAdminUid(ctx, s->uid)) { crow::json::wvalue v; v["ok"]=false; v["error"]="forbidden"; return Json(403, v); }
+    if (!AdminAllowed(ctx, *s)) { crow::json::wvalue v; v["ok"]=false; v["error"]="forbidden"; return Json(403, v); }
 
     auto body = crow::json::load(req.body);
     if (!body || !body.has("tenant_id") || !body.has("uid")) {
@@ -494,7 +494,7 @@ void RegisterAdminRoutes(crow::SimpleApp& app, ServerContext& ctx) {
     if (!connection.ok()) return HtmlPage(503, "<h1>Database unavailable</h1>");
     auto s = RequireAuth(ctx, req);
     if (!s.has_value()) { crow::json::wvalue v; v["ok"]=false; v["error"]="unauthenticated"; return Json(401, v); }
-    if (!IsAdminUid(ctx, s->uid)) { crow::json::wvalue v; v["ok"]=false; v["error"]="forbidden"; return Json(403, v); }
+    if (!AdminAllowed(ctx, *s)) { crow::json::wvalue v; v["ok"]=false; v["error"]="forbidden"; return Json(403, v); }
     if (!ctx.ldap_dir.has_value()) { crow::json::wvalue v; v["ok"]=false; v["error"]="LDAP not configured"; return Json(500, v); }
 
     auto res = ctx.ldap_dir->ListTenants();
@@ -521,7 +521,7 @@ void RegisterAdminRoutes(crow::SimpleApp& app, ServerContext& ctx) {
     auto s = RequireAuth(ctx, req);
     if (!s.has_value()) { crow::json::wvalue v; v["ok"]=false; v["error"]="unauthenticated"; return Json(401, v); }
     if (!CsrfOkHeader(req, *s)) { crow::json::wvalue v; v["ok"]=false; v["error"]="invalid csrf token"; return Json(403, v); }
-    if (!IsAdminUid(ctx, s->uid)) { crow::json::wvalue v; v["ok"]=false; v["error"]="forbidden"; return Json(403, v); }
+    if (!AdminAllowed(ctx, *s)) { crow::json::wvalue v; v["ok"]=false; v["error"]="forbidden"; return Json(403, v); }
     if (!ctx.ldap_dir.has_value()) { crow::json::wvalue v; v["ok"]=false; v["error"]="LDAP not configured"; return Json(500, v); }
 
     const std::string tenant = req.url_params.get("tenant_id") ? req.url_params.get("tenant_id") : "";

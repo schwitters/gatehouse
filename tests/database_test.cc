@@ -152,14 +152,14 @@ TEST_F(DatabaseTest, FailedOtpUpdateRollsBackAndDoesNotPoisonTheConnection) {
   EXPECT_FALSE(replay.value());
 }
 TEST_F(DatabaseTest, FutureSchemaIsRejected) {
-  ASSERT_TRUE(db_.SetPragmaUserVersion(8).ok());
+  ASSERT_TRUE(db_.SetPragmaUserVersion(9).ok());
   EXPECT_FALSE(Migrate(db_, {}).ok());
 }
 TEST_F(DatabaseTest, MigrationCanBeRepeated) {
   EXPECT_TRUE(Migrate(db_, {}).ok());
   auto version = db_.GetPragmaUserVersion();
   ASSERT_TRUE(version.ok());
-  EXPECT_EQ(version.value(), 7);
+  EXPECT_EQ(version.value(), 8);
 }
 }  // namespace
 }  // namespace gatehouse::infra

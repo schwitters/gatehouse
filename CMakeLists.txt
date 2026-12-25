@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.24)
 enable_testing()
 
-project(gatehouse VERSION 0.23.0 LANGUAGES CXX)
+project(gatehouse VERSION 0.24.0 LANGUAGES CXX)
 set(CMAKE_VERBOSE_MAKEFILE ON)
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -78,6 +78,7 @@ pkg_check_modules(COM_ERR REQUIRED com_err)
 pkg_check_modules(KADM5 REQUIRED kadm-client)
 pkg_check_modules(KRB5 REQUIRED krb5)
 pkg_check_modules(LDAP REQUIRED ldap)
+pkg_check_modules(QRENCODE REQUIRED IMPORTED_TARGET libqrencode)
 
 find_package(OpenSSL REQUIRED)
 find_package(CURL REQUIRED)
@@ -92,6 +93,7 @@ add_executable(gatehouse
   src/app/server_context.cc
   src/app/routes_misc.cc
   src/app/routes_auth.cc
+  src/app/second_factor.cc
   src/app/routes_portal.cc
   src/app/routes_invite.cc
   src/app/routes_admin.cc
@@ -119,6 +121,7 @@ add_executable(gatehouse
   src/infra/sqlite_db.cc
   src/infra/migrate.cc
   src/infra/session_repo.cc
+  src/infra/second_factor_repo.cc
   src/infra/krb5_client.cc
   src/infra/kadm5_client.cc
   src/infra/ldap_directory.cc
@@ -128,6 +131,7 @@ add_executable(gatehouse
   src/infra/ticket_vault_repo.cc
   src/core/crypto_aead.cc
   src/core/aes_cbc.cc
+  src/core/totp.cc
 )
 
 
@@ -178,7 +182,7 @@ target_include_directories(gatehouse SYSTEM PRIVATE ${LDAP_INCLUDE_DIRS})
 target_link_directories(gatehouse PRIVATE ${LDAP_LIBRARY_DIRS})
 target_link_libraries(gatehouse PRIVATE ${LDAP_LIBRARIES})
 target_compile_options(gatehouse PRIVATE ${LDAP_CFLAGS_OTHER})
-target_link_libraries(gatehouse PRIVATE CURL::libcurl)
+target_link_libraries(gatehouse PRIVATE CURL::libcurl PkgConfig::QRENCODE)
 
 # ----------------------------
 # Core static library (no I/O, no Kerberos/LDAP — for unit tests)
@@ -191,6 +195,7 @@ add_library(gatehouse_core_lib STATIC
   src/core/random.cc
   src/core/sha256.cc
   src/core/time.cc
+  src/core/totp.cc
   src/core/url.cc
 )
 target_include_directories(gatehouse_core_lib PUBLIC
@@ -222,6 +227,7 @@ add_executable(gatehouse_tests
   tests/core_url_test.cc
   tests/core_aead_test.cc
   tests/core_random_test.cc
+  tests/core_totp_test.cc
 )
 target_link_libraries(gatehouse_tests PRIVATE
   gatehouse_core_lib
@@ -276,6 +282,7 @@ target_include_directories(gatehouse PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/genera
 add_executable(gatehouse_workflow_tests
   tests/provisioning_test.cc
   tests/database_test.cc
+  src/infra/second_factor_repo.cc
   src/infra/invite_otp_repo.cc
   src/infra/cred_fetch_token_repo.cc
   src/infra/sqlite_db.cc
@@ -291,6 +298,11 @@ gtest_discover_tests(gatehouse_workflow_tests WORKING_DIRECTORY ${CMAKE_CURRENT_
 if (_crow_inc)
   target_include_directories(gatehouse_security_tests SYSTEM PRIVATE ${_crow_inc})
 endif()
+
+add_test(NAME gatehouse_second_factor
+  COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/second_factor_test.py
+          $<TARGET_FILE:gatehouse> ${CMAKE_CURRENT_SOURCE_DIR})
+set_tests_properties(gatehouse_second_factor PROPERTIES TIMEOUT 30)
 
 option(GATEHOUSE_WARNINGS_AS_ERRORS "Treat project warnings as errors" OFF)
 if (GATEHOUSE_WARNINGS_AS_ERRORS)

@@ -30,6 +30,9 @@ void RegisterAuthRoutes(crow::SimpleApp& app, ServerContext& ctx) {
     if (!connection.ok()) return HtmlPage(503, "<h1>Database unavailable</h1>");
     const std::string& B = ctx.cfg.base_uri;
     const std::string err = req.url_params.get("err") ? req.url_params.get("err") : "";
+    if (const auto s = LoadSession(ctx, req);
+        err.empty() && s.has_value() && s->mfa_state == kMfaPending)
+      return RedirectTo(B + "/mfa");
     std::string page = ApplyTitle(kLoginPageTemplate, ctx.cfg.instance_title);
     // Substitute %B% with the configured base URI
     const std::size_t bp = page.find("%B%");
@@ -63,6 +66,7 @@ void RegisterAuthRoutes(crow::SimpleApp& app, ServerContext& ctx) {
     auto r = RedirectTo(B + "/login");
     r.add_header("Set-Cookie",
                  ctx.cfg.session_cookie_name + "=deleted; Path=" + cookie_path + "; Max-Age=0; HttpOnly; SameSite=Lax");
+    ClearSecondFactor(ctx, req, r);
     r.add_header("Set-Cookie", "gh_csrf=deleted; Path=" + cookie_path + "; Max-Age=0; SameSite=Strict");
     return r;
   });
@@ -129,7 +133,7 @@ void RegisterAuthRoutes(crow::SimpleApp& app, ServerContext& ctx) {
     row.tenant_id = principal.tenant_id;
     row.created_at = core::UnixNow();
     row.expires_at = row.created_at + ctx.cfg.session_ttl_seconds;
-    row.mfa_state = 0;
+    row.mfa_state = InitialMfaState(ctx, req, row.uid);
     row.ticket_id = ticket_id.value();
 
     const std::vector<std::uint8_t> ip_hash = HashRemoteIp(req.remote_ip_address);
@@ -144,7 +148,7 @@ void RegisterAuthRoutes(crow::SimpleApp& app, ServerContext& ctx) {
     std::fprintf(stderr, "[gatehouse][login] ok uid='%s' tenant='%s' ip=%s\n",
                  row.uid.c_str(), row.tenant_id.c_str(),
                  SanitizeForLog(req.remote_ip_address).c_str());
-    auto r = RedirectTo(B + "/portal");
+    auto r = RedirectTo(AfterLogin(ctx, req, row.mfa_state));
     r.add_header("Set-Cookie",
                  ctx.cfg.session_cookie_name + "=" + row.sid +
                      "; Path=" + cookie_path + "; Max-Age=" + std::to_string(ctx.cfg.session_ttl_seconds) +
@@ -221,7 +225,7 @@ void RegisterAuthRoutes(crow::SimpleApp& app, ServerContext& ctx) {
     row.tenant_id = principal.tenant_id;
     row.created_at = core::UnixNow();
     row.expires_at = row.created_at + ctx.cfg.session_ttl_seconds;
-    row.mfa_state = 0;
+    row.mfa_state = InitialMfaState(ctx, req, row.uid);
     row.ticket_id = ticket_id.value();
 
     const std::vector<std::uint8_t> ip_hash = HashRemoteIp(req.remote_ip_address);
@@ -241,6 +245,7 @@ void RegisterAuthRoutes(crow::SimpleApp& app, ServerContext& ctx) {
     v["uid"] = row.uid;
     v["tenant_id"] = row.tenant_id;
     v["expires_at"] = row.expires_at;
+    if (row.mfa_state == kMfaPending) v["second_factor_required"] = true;
 
     auto resp = Json(200, v);
     resp.add_header("Set-Cookie",

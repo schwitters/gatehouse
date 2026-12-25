@@ -11,6 +11,9 @@ void RegisterMiscRoutes(crow::SimpleApp& app, ServerContext& ctx);
 // Authentication routes: /login, /auth/logout, /auth/login, /api/auth/login.
 void RegisterAuthRoutes(crow::SimpleApp& app, ServerContext& ctx);
 
+// Second factor of administrators: /mfa, /mfa/setup, /api/mfa/*.
+void RegisterSecondFactorRoutes(crow::SimpleApp& app, ServerContext& ctx);
+
 // Portal routes: /, /portal, /portal/changepw, /api/me, /api/me/hosts.
 void RegisterPortalRoutes(crow::SimpleApp& app, ServerContext& ctx);
 

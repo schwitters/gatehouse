@@ -34,7 +34,7 @@ fi
 sudo apt-get update -qq
 sudo apt-get install -y -qq \
     cmake build-essential pkg-config \
-    libsqlite3-dev libkrb5-dev libldap2-dev \
+    libsqlite3-dev libkrb5-dev libldap2-dev libqrencode-dev \
     libssl-dev libcurl4-openssl-dev libboost-all-dev \
     dpkg-dev
 
@@ -96,7 +96,7 @@ CURL_PKG="$(dpkg -l 'libcurl4*' 2>/dev/null \
     | awk '/^ii/{print $2}' | grep -v '\-dev' | sort -r | head -1 || true)"
 CURL_PKG="${CURL_PKG:-libcurl4}"
 
-DEPENDS="libsqlite3-0, libkrb5-3, libgssapi-krb5-2, libkadm5clnt-mit12 | libkadm5clnt-mit11"
+DEPENDS="libsqlite3-0, libqrencode4, libkrb5-3, libgssapi-krb5-2, libkadm5clnt-mit12 | libkadm5clnt-mit11"
 DEPENDS="${DEPENDS}, ${LDAP_PKG}, libssl3t64, ${CURL_PKG}, ${BOOST_PKG},${BOOST_DATETIME_PKG}"
 
 cat > "${DEBIAN_DIR}/control" << EOF

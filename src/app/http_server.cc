@@ -108,6 +108,8 @@ core::Result<void> HttpServer::Run() {
 
     LoginRateLimiter rate_limiter;
     GuacLaunchStore  guac_launch;
+    infra::SecondFactorRepo second_factor(*db_);
+    AdminCache admin_cache;
 
     ServerContext ctx{
         cfg_,
@@ -127,10 +129,13 @@ core::Result<void> HttpServer::Run() {
         master_key,
         rate_limiter,
         guac_launch,
+        second_factor,
+        admin_cache,
     };
 
     RegisterMiscRoutes(app, ctx);
     RegisterAuthRoutes(app, ctx);
+    RegisterSecondFactorRoutes(app, ctx);
     RegisterPortalRoutes(app, ctx);
     RegisterInviteRoutes(app, ctx);
     RegisterAdminRoutes(app, ctx);

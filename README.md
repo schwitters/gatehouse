@@ -34,6 +34,7 @@ sudo apt-get install -y \
     libsqlite3-dev \
     libkrb5-dev \
     libldap2-dev \
+    libqrencode-dev \
     libssl-dev \
     libcurl4-openssl-dev \
     libboost-all-dev \
@@ -77,7 +78,7 @@ export GATEHOUSE_MASTER_KEY_HEX=$(openssl rand -hex 32)
 ./build/gatehouse --db gatehouse.db --realm EXAMPLE.COM
 ```
 
-> **Important:** Run the binary from the project root directory. The database migration SQL files (`db/schema_v1.sql` … `db/schema_v7.sql`) must be reachable relative to the current working directory.
+> **Important:** Run the binary from the project root directory. The database migration SQL files (`db/schema_v1.sql` … `db/schema_v8.sql`) must be reachable relative to the current working directory.
 
 The server listens on `http://0.0.0.0:18080` by default. Open that address in a browser to see the login page.
 
@@ -108,6 +109,8 @@ A Kerberos realm must be configured for authentication. Missing realm configurat
 | `--ldap-starttls` | off | Upgrade LDAP connection with StartTLS |
 | `--ldap-admin-group DN` | — | Members of this LDAP group get admin access in Gatehouse |
 | `--admin-uids CSV` | — | Comma-separated UIDs with admin access (alternative to LDAP group) |
+| `--admin-second-factor` | off | Administrators also need a code from an authenticator app, see below |
+| `--reset-second-factor UID` | — | Remove the second factor of UID from the database (`--db`) and exit |
 | `--public-base-url URL` | — | Base URL used in invitation email links (must be reachable by invitees) |
 | `--invite-ttl SECONDS` | `604800` | Invitation link lifetime (7 days) |
 | `--email-backend` | `console` | `console` prints emails to stdout; `curl` sends via SMTP |
@@ -169,6 +172,16 @@ Gatehouse supports inviting new users via email before they have a Kerberos acco
 
 The admin panel is available at `/admin/invites` (requires admin access).
 
+## Second factor for administrators
+
+With `--admin-second-factor`, a password is not enough for administrators: after the login, `/mfa` asks for a six-digit code (TOTP, RFC 6238) or one of ten recovery codes. Without it the session opens nothing, neither the portal nor `/admin/*`. Everybody else signs in as before.
+
+- **Setup:** `/mfa/setup` shows a QR code. It works only if the reverse proxy sends `X-Internal-Network: 1`; the proxy must set this header itself on every request, so that a stolen password cannot be used to register a phone from the Internet. Until then, whoever first signs in from the internal network with the password registers their phone.
+- **Limits:** five wrong codes lock the check for 15 minutes; each code works once.
+- **Validity:** the browser needs no new code for 8 hours (cookie `gh_2fa`, path `/`), or until the user signs out.
+- **Lost phone:** a recovery code, or `gatehouse --db PATH --reset-second-factor UID` on the host (in the lab VM: `install-labenv.sh reset-second-factor UID`).
+- **Other services behind the same nginx** can rely on it with `auth_request`: `/api/mfa/require` answers 204 or 401, `/api/mfa/status` always answers 204 and names the administrator, or `none`, in `X-Second-Factor`.
+
 ---
 
 ## Guacamole Integration
@@ -201,7 +214,7 @@ src/core/       Pure utilities (crypto, result type, hex, SHA-256, …)
 src/app/        HTTP routing, auth service, email, server context
 src/infra/      I/O: SQLite repositories, Kerberos client, LDAP/LDIF
 include/        Headers mirroring the same three-layer structure
-db/             SQL migration files (schema_v1.sql … schema_v7.sql)
+db/             SQL migration files (schema_v1.sql … schema_v8.sql)
 tests/          Unit tests
 ```
 

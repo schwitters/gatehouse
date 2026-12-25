@@ -25,7 +25,7 @@ jobs:
       - name: Install dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y ninja-build libsqlite3-dev libkrb5-dev libldap2-dev libssl-dev libcurl4-openssl-dev libboost-system-dev libboost-date-time-dev
+          sudo apt-get install -y ninja-build libsqlite3-dev libkrb5-dev libldap2-dev libqrencode-dev libssl-dev libcurl4-openssl-dev libboost-system-dev libboost-date-time-dev
       - name: Configure
         run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Debug -DGATEHOUSE_ENABLE_ASAN=${{ matrix.sanitizers }} -DGATEHOUSE_WARNINGS_AS_ERRORS=ON
       - name: Build

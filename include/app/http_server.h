@@ -34,6 +34,8 @@ struct HttpServerConfig {
   std::int64_t invite_ttl_seconds{7 * 24 * 60 * 60};
   std::vector<std::string> admin_uids;
   std::string ldap_admin_group;
+  // Administrators need a code from an authenticator app besides the password.
+  bool admin_second_factor{false};
 
   // Email backends: "console" (default) | "curl"
   std::string email_backend{"console"};

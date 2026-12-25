@@ -7,6 +7,7 @@
 
 #include "app/http_server.h"
 #include "infra/migrate.h"
+#include "infra/second_factor_repo.h"
 #include "infra/sqlite_db.h"
 
 namespace {
@@ -37,6 +38,8 @@ void PrintUsage(const char* argv0) {
       << "  --invite-ttl SECONDS   Invite link lifetime (default: 604800)\n"
       << "  --admin-uids CSV       Comma-separated UIDs with admin access (default: none)\n"
       << "  --ldap-admin-group DN  LDAP group DN whose members get admin access\n"
+      << "  --admin-second-factor  Administrators also need a code from an authenticator app\n"
+      << "  --reset-second-factor UID  Remove the second factor of UID from the database and exit\n"
       << "  --email-backend MODE   Email delivery: console (default) | curl\n"
       << "\n"
       << "LDAP:\n"
@@ -120,6 +123,7 @@ int main(int argc, char** argv) {
 
   gatehouse::app::HttpServerConfig cfg;
   std::string db_path{"gatehouse.db"};
+  std::string reset_uid;
 
   // Secrets from the environment do not show up in the process list. The
   // corresponding flags override them.
@@ -160,6 +164,8 @@ int main(int argc, char** argv) {
     }
     if (arg == "--admin-uids" && i + 1 < argc) { cfg.admin_uids = SplitCsv(argv[++i]); continue; }
     if (arg == "--ldap-admin-group" && i + 1 < argc) { cfg.ldap_admin_group = argv[++i]; continue; }
+    if (arg == "--admin-second-factor") { cfg.admin_second_factor = true; continue; }
+    if (arg == "--reset-second-factor" && i + 1 < argc) { reset_uid = argv[++i]; continue; }
     if (arg == "--email-backend" && i + 1 < argc) { cfg.email_backend = argv[++i]; continue; }
 
     // LDAP
@@ -206,6 +212,14 @@ int main(int argc, char** argv) {
     mcfg.schema_v6_path = "db/schema_v6.sql";
     auto rc = gatehouse::infra::Migrate(*db, mcfg);
     if (!rc.ok()) { std::cerr << "DB migrate failed: " << rc.status().ToString() << "\n"; return 1; }
+  }
+
+  if (!reset_uid.empty()) {
+    const auto removed = gatehouse::infra::SecondFactorRepo(*db).Reset(reset_uid);
+    if (!removed.ok()) { std::cerr << removed.status().ToString() << "\n"; return 1; }
+    std::cout << (removed.value() ? "Second factor removed: " : "No second factor set up: ")
+              << reset_uid << "\n";
+    return 0;
   }
 
   gatehouse::app::HttpServer server(cfg, db);

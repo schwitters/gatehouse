@@ -34,6 +34,8 @@ class SessionRepo final {
 
   [[nodiscard]] core::Result<std::optional<SessionRow>> GetBySid(const std::string& sid);
 
+  [[nodiscard]] core::Result<void> SetMfaState(const std::string& sid, int state);
+
   [[nodiscard]] core::Result<void> DeleteBySid(const std::string& sid);
 
   [[nodiscard]] core::Result<void> DeleteExpired(std::int64_t now);

@@ -85,9 +85,11 @@ static void GcSessions(ServerContext& ctx) {
   if (!sessions.ok()) infra::LogOperationFailure("session cleanup");
   const auto invitations = ctx.invite_sessions.DeleteExpired(core::UnixNow());
   if (!invitations.ok()) infra::LogOperationFailure("invitation session cleanup");
+  const auto factors = ctx.second_factor.DeleteExpired(core::UnixNow());
+  if (!factors.ok()) infra::LogOperationFailure("second factor cleanup");
 }
 
-std::optional<infra::SessionRow> RequireAuth(ServerContext& ctx,
+std::optional<infra::SessionRow> LoadSession(ServerContext& ctx,
                                              const crow::request& req) {
   GcSessions(ctx);
   const std::string sid = CookieValueFromHeader(req, ctx.cfg.session_cookie_name);
@@ -107,6 +109,13 @@ std::optional<infra::SessionRow> RequireAuth(ServerContext& ctx,
     }
   }
   return row;
+}
+
+std::optional<infra::SessionRow> RequireAuth(ServerContext& ctx,
+                                             const crow::request& req) {
+  auto session = LoadSession(ctx, req);
+  if (session && session->mfa_state == kMfaPending) return std::nullopt;
+  return session;
 }
 
 std::optional<infra::InviteSessionRow> RequireInviteSession(

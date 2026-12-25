@@ -132,6 +132,24 @@ core::Result<std::optional<SessionRow>> SessionRepo::GetBySid(const std::string&
   return core::Result<std::optional<SessionRow>>::Err(MakeStmtStatus(rc, dbh, "step(get)"));
 }
 
+core::Result<void> SessionRepo::SetMfaState(const std::string& sid, int state) {
+  sqlite3* dbh = db_.handle();
+  if (dbh == nullptr) {
+    return core::Result<void>::Err(
+        core::Status::Error(core::StatusCode::kFailedPrecondition, "DB not open"));
+  }
+  sqlite3_stmt* stmt = nullptr;
+  int rc = sqlite3_prepare_v2(dbh, "UPDATE auth_session SET mfa_state=? WHERE sid=?;",
+                              -1, &stmt, nullptr);
+  if (rc != SQLITE_OK) return core::Result<void>::Err(MakeStmtStatus(rc, dbh, "prepare(mfa)"));
+  (void)sqlite3_bind_int(stmt, 1, state);
+  (void)sqlite3_bind_text(stmt, 2, sid.c_str(), -1, SQLITE_TRANSIENT);
+  rc = sqlite3_step(stmt);
+  sqlite3_finalize(stmt);
+  if (rc != SQLITE_DONE) return core::Result<void>::Err(MakeStmtStatus(rc, dbh, "step(mfa)"));
+  return core::Result<void>::Ok();
+}
+
 core::Result<void> SessionRepo::DeleteBySid(const std::string& sid) {
   sqlite3* dbh = db_.handle();
   if (dbh == nullptr) {
