@@ -52,23 +52,11 @@ void RegisterAuthRoutes(crow::SimpleApp& app, ServerContext& ctx) {
   app.route_dynamic(base_uri + "/auth/logout").methods("POST"_method)([&ctx](const crow::request& req) {
     const auto connection = ctx.db.ConnectForThread();
     if (!connection.ok()) return HtmlPage(503, "<h1>Database unavailable</h1>");
-    const std::string& B = ctx.cfg.base_uri;
-    const std::string cookie_path = B.empty() ? "/" : B + "/";
     auto s = RequireAuth(ctx, req);
     if (s.has_value() && !CsrfOkForm(req, *s)) {
       return HtmlPage(403, "<h1>Invalid CSRF token</h1>");
     }
-    const std::string sid = CookieValueFromHeader(req, ctx.cfg.session_cookie_name);
-    if (!sid.empty()) {
-      const auto deleted = ctx.sessions.DeleteBySid(sid);
-      if (!deleted.ok()) return HtmlPage(503, "<h1>Logout could not finish</h1>");
-    }
-    auto r = RedirectTo(B + "/login");
-    r.add_header("Set-Cookie",
-                 ctx.cfg.session_cookie_name + "=deleted; Path=" + cookie_path + "; Max-Age=0; HttpOnly; SameSite=Lax");
-    ClearSecondFactor(ctx, req, r);
-    r.add_header("Set-Cookie", "gh_csrf=deleted; Path=" + cookie_path + "; Max-Age=0; SameSite=Strict");
-    return r;
+    return SignOut(ctx, req);
   });
 
   // ---- HTML form login ----

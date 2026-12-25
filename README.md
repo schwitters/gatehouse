@@ -180,7 +180,7 @@ With `--admin-second-factor`, a password is not enough for administrators: after
 - **Limits:** five wrong codes lock the check for 15 minutes; each code works once.
 - **Validity:** the browser needs no new code for 8 hours (cookie `gh_2fa`, path `/`), or until the user signs out.
 - **Lost phone:** a recovery code, or `gatehouse --db PATH --reset-second-factor UID` on the host (in the lab VM: `install-labenv.sh reset-second-factor UID`).
-- **Other services behind the same nginx** can rely on it with `auth_request`: `/api/mfa/require` answers 204 or 401, `/api/mfa/status` always answers 204 and names the administrator, or `none`, in `X-Second-Factor`.
+- **Other services behind the same nginx** can rely on it with `auth_request`: `/api/mfa/require` answers 204 or 401, `/api/mfa/status` always answers 204. Both name the administrator in `X-Second-Factor` (`none` in `status` if there is none), so those services need no login of their own. Their logout should lead to `/auth/signout`, which signs out of Gatehouse as well; if another site opens it, it asks first.
 
 ---
 

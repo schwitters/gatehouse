@@ -106,7 +106,7 @@ if (!result.ok()) return core::Result<T>::Err(result.status());
 | `src/app/routes_auth.cc` | `/login`, `/auth/logout`, `/auth/login`, `/api/auth/login` |
 | `src/app/routes_portal.cc` | `/`, `/portal`, `/portal/changepw`, `/api/me`, `/api/me/hosts` |
 | `src/app/routes_invite.cc` | `/invite/accept`, `/invite/complete`, `/invite/otp/send`, `/invite/otp/verify` |
-| `src/app/second_factor.cc` | `/mfa`, `/mfa/setup`, `/api/mfa/status`, `/api/mfa/require` (for nginx `auth_request`) |
+| `src/app/second_factor.cc` | `/mfa`, `/mfa/setup`, `/auth/signout`, `/api/mfa/status`, `/api/mfa/require` (for nginx `auth_request`) |
 | `src/app/routes_admin.cc` | `/admin/invites`, `/admin/tenants`, all `/api/admin/*` endpoints |
 | `src/app/routes_guacamole.cc` | `/api/me/guacamole-session` (create session), `/api/cred-fetch/ticket` (PAM credential fetch) |
 | `src/app/auth.cc` | `AuthService::Verify()` — demo or Kerberos login |

@@ -47,6 +47,9 @@ bool AdminAllowed(ServerContext& ctx, const infra::SessionRow& session);
 std::string AfterLogin(ServerContext& ctx, const crow::request& req,
                        int mfa_state);
 
+// Ends the portal session and the second factor of the browser.
+crow::response SignOut(ServerContext& ctx, const crow::request& req);
+
 // Forgets the browser's second factor.
 void ClearSecondFactor(ServerContext& ctx, const crow::request& req,
                        crow::response& res);

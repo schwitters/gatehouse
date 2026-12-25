@@ -35,13 +35,14 @@ with tempfile.TemporaryDirectory(prefix="gatehouse-2fa-") as directory:
              "--admin-uids", "boss,chief", "--admin-second-factor"],
             cwd=sys.argv[2], env=environment, stdout=log, stderr=log)
         try:
-            def request(method, path, body=None, cookies=None, internal=False):
+            def request(method, path, body=None, cookies=None, internal=False, extra=None):
                 connection = http.client.HTTPConnection("localhost", timeout=5)
                 connection.sock = socket.socket(socket.AF_UNIX)
                 connection.sock.settimeout(5)
                 connection.sock.connect(endpoint)
                 headers = {"Content-Type": "application/x-www-form-urlencoded",
-                           "X-Internal-Network": "1" if internal else "0"}
+                           "X-Internal-Network": "1" if internal else "0",
+                           **(extra or {})}
                 if cookies:
                     headers["Cookie"] = "; ".join(f"{k}={v}" for k, v in cookies.items())
                 connection.request(method, path, body and urllib.parse.urlencode(body), headers)
@@ -133,7 +134,8 @@ with tempfile.TemporaryDirectory(prefix="gatehouse-2fa-") as directory:
             # nginx learns it from the cookie; the cookie opens no portal.
             only = {"gh_2fa": token}
             assert request("GET", "/gate/api/mfa/status", cookies=only)[1]["X-Second-Factor"] == "boss"
-            assert request("GET", "/gate/api/mfa/require", cookies=only)[0] == 204
+            status, headers, _, _ = request("GET", "/gate/api/mfa/require", cookies=only)
+            assert (status, headers["X-Second-Factor"]) == (204, "boss")
             assert request("GET", "/gate/portal", cookies=only)[1]["Location"] == "/gate/login"
             assert request("GET", "/gate/api/mfa/require", cookies={"gh_2fa": "0" * 64})[0] == 401
 
@@ -198,6 +200,20 @@ with tempfile.TemporaryDirectory(prefix="gatehouse-2fa-") as directory:
             assert request("GET", "/gate/portal", cookies=kim)[0] == 200
             assert request("GET", "/gate/mfa", cookies=kim)[0] == 403
             assert request("GET", "/gate/mfa/setup", cookies=kim, internal=True)[0] == 403
+
+            # The logout link of other services: a foreign page cannot sign anybody out.
+            linked, _ = session("boss", 2)
+            for origin in (None, "cross-site", "same-site", "none"):
+                status, _, page, received = request(
+                    "GET", "/gate/auth/signout", cookies=linked | only,
+                    extra=origin and {"Sec-Fetch-Site": origin})
+                assert status == 200 and "Sign out" in page and not received, origin
+            assert request("GET", "/gate/api/mfa/require", cookies=only)[0] == 204
+            status, headers, _, received = request(
+                "GET", "/gate/auth/signout", cookies=linked,
+                extra={"Sec-Fetch-Site": "same-origin"})
+            assert (status, headers["Location"], received["gh_sid"]) == (302, "/gate/login", "deleted")
+            assert request("GET", "/gate/portal", cookies=linked)[1]["Location"] == "/gate/login"
 
             # Signing out ends the second factor, too.
             assert request("POST", "/gate/auth/logout", {"_csrf": csrf}, boss | only)[3]["gh_2fa"] == "deleted"

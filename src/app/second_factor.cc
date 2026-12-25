@@ -415,6 +415,21 @@ void ClearSecondFactor(ServerContext& ctx, const crow::request& req,
                                    "SameSite=Lax");
 }
 
+crow::response SignOut(ServerContext& ctx, const crow::request& req) {
+  const std::string sid =
+      CookieValueFromHeader(req, ctx.cfg.session_cookie_name);
+  if (!sid.empty() && !ctx.sessions.DeleteBySid(sid).ok())
+    return HtmlPage(503, "<h1>Logout could not finish</h1>");
+  const std::string path = "=deleted; Path=" + CookiePath(ctx);
+  auto res = RedirectTo(ctx.cfg.base_uri + "/login");
+  res.add_header("Set-Cookie", ctx.cfg.session_cookie_name + path +
+                                   "; Max-Age=0; HttpOnly; SameSite=Lax");
+  ClearSecondFactor(ctx, req, res);
+  res.add_header("Set-Cookie",
+                 "gh_csrf" + path + "; Max-Age=0; SameSite=Strict");
+  return res;
+}
+
 void RegisterSecondFactorRoutes(crow::SimpleApp& app, ServerContext& ctx) {
   const std::string& base_uri = ctx.cfg.base_uri;
 
@@ -432,7 +447,33 @@ void RegisterSecondFactorRoutes(crow::SimpleApp& app, ServerContext& ctx) {
   app.route_dynamic(base_uri + "/api/mfa/require")
       .methods("GET"_method)([&ctx](const crow::request& req) {
         if (!ctx.db.ConnectForThread().ok()) return crow::response(503);
-        return crow::response(SecondFactorUid(ctx, req).empty() ? 401 : 204);
+        const std::string uid = SecondFactorUid(ctx, req);
+        crow::response res(uid.empty() ? 401 : 204);
+        if (!uid.empty()) res.set_header("X-Second-Factor", uid);
+        return res;
+      });
+
+  // ---- Logout link of the services behind the same nginx ----
+  // A foreign page could open it as well, so only a request that the browser
+  // marks as coming from this host signs out directly.
+  app.route_dynamic(base_uri + "/auth/signout")
+      .methods("GET"_method)([&ctx](const crow::request& req) {
+        if (!ctx.db.ConnectForThread().ok())
+          return HtmlPage(503, "<h1>Database unavailable</h1>");
+        const auto session = LoadSession(ctx, req);
+        if (req.get_header_value("Sec-Fetch-Site") == "same-origin" ||
+            (!session && SecondFactorUid(ctx, req).empty()))
+          return SignOut(ctx, req);
+        if (!session) {
+          // Only the second factor is left, there is no token to check.
+          auto res = RedirectTo(ctx.cfg.base_uri + "/login");
+          return res;
+        }
+        return HtmlPage(200, Page(ctx, "Sign out",
+                                  "<div class=\"card\"><p>Sign out <b>" +
+                                      HtmlEscape(session->uid) +
+                                      "</b> everywhere?</p>" +
+                                      LogoutForm(ctx, *session) + "</div>"));
       });
 
   // ---- Enter the code ----
